@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}SQL 查询台 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="two-col">
+  <div class="card">
+    <h2 class="card-title">预设查询（{{ presets|length }}）</h2>
+    <p class="desc">只执行下面列出的白名单语句，不接受自由 SQL 文本。</p>
+    <table>
+      <thead><tr><th>编号</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for p in presets %}
+        <tr class="{{ 'row-active' if qid == p.id }}">
+          <td><a class="link" href="/admin/query?qid={{ p.id }}">{{ p.id }}</a></td>
+          <td>{{ p.title }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">
+      {% if result %}{{ result.id }} · {{ result.title }}{% else %}执行结果{% endif %}
+    </h2>
+    {% if result %}
+      <p class="desc">
+        返回 {{ result.total_rows }} 行{% if result.truncated %}（页面只显示前 {{ result.rows|length }} 行）{% endif %}
+        ｜ 耗时 {{ result.elapsed_ms }} ms
+      </p>
+      {% if result.rows %}
+      <div class="table-scroll">
+        <table>
+          <thead><tr>{% for c in result.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for row in result.rows %}
+            <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="desc">该查询没有返回数据（对"对账类"查询来说，0 行往往正是期望结果）。</p>
+      {% endif %}
+      <details style="margin-top:12px">
+        <summary class="desc">查看执行的 SQL</summary>
+        <pre class="sql-pre">{{ result.sql }}</pre>
+      </details>
+    {% else %}
+      <p class="desc">从左侧点一个查询编号执行。</p>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

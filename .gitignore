@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 运行时数据：seekdb 数据目录只放 WSL 的 ext4（~/seekdb-labs/app-data），绝不入库
+data/
+*.db
+*.db-journal
+*.log
+logs/
+
+# 环境变量与密钥（真实值只在本机，仓库里只有 .env.example）
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# 课程指导书：任课教师的教学材料，按版权考虑不放进公开仓库（本地保留在 docs/）
+docs/SeekDB_*.docx
+
+# 私人的交接文档（环境/工作流/计划/进度），只给本人与 AI 看，不进公开仓库
+_notes/
+
+# 实验中间产物（结果摘要已单独留档在 docs/lab3-output/）
+labs/**/output/
+labs/**/seekdb_lab*.db/
+labs/**/data/
+node_modules/
+
+# 系统杂项
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+# 文档不随公开仓库分发（报告素材由脚本本地生成，仅保留在本地/私有备份）
+docs/
+数据库应用实验要求.md

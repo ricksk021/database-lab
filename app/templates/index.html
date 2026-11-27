@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}商品与检索 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+<div class="card search-panel">
+  <h2 class="card-title">找商品：用一句话描述你的需求</h2>
+  <form method="get" action="/" class="search-form">
+    <div class="search-row">
+      <input type="text" name="q" value="{{ q }}" placeholder="例如：宿舍床头用的护眼小台灯" maxlength="120" autofocus>
+      <button type="submit" class="primary">搜索</button>
+    </div>
+    <div class="search-filters">
+      <label>模式
+        <select name="mode">
+          <option value="semantic" {% if filters.mode == 'semantic' %}selected{% endif %}>语义（BGE 向量）</option>
+          <option value="keyword" {% if filters.mode == 'keyword' %}selected{% endif %}>关键词（全文索引）</option>
+          <option value="hybrid" {% if filters.mode == 'hybrid' %}selected{% endif %}>混合（RRF 融合）</option>
+        </select>
+      </label>
+      <label>分类
+        <select name="category_id">
+          <option value="">全部分类</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}" {% if filters.category_id == (c.id|string) %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>价格区间
+        <span class="range">
+          <input type="number" name="price_min" value="{{ filters.price_min }}" min="0" step="0.01" placeholder="最低">
+          <span>—</span>
+          <input type="number" name="price_max" value="{{ filters.price_max }}" min="0" step="0.01" placeholder="最高">
+        </span>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="in_stock" value="1" {% if filters.in_stock == '1' %}checked{% endif %}>
+        只看有货
+      </label>
+      <label>返回条数
+        <select name="top_k">
+          {% for n in [6, 12, 24, 50] %}
+            <option value="{{ n }}" {% if top_k == n %}selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+  </form>
+  <p class="desc">
+    语义模式理解"意思"（"给猫玩的"也能找到猫玩具）；关键词模式精确匹配字面；混合模式用 RRF 把两种排序融合。
+    输入为空时显示全部商品。
+  </p>
+</div>
+
+{% if q %}
+  {% if search_error %}
+    <div class="alert alert-error">{{ search_error }}</div>
+  {% elif search and search.results %}
+    <div class="card">
+      <div class="row-between">
+        <h2 class="card-title">「{{ search.query }}」的检索结果（{{ search.results|length }} 条）</h2>
+        <span class="desc">
+          模式：{% if search.mode == 'semantic' %}语义{% elif search.mode == 'keyword' %}关键词{% else %}混合{% endif %}
+          ｜ 耗时 {{ search.elapsed_ms }} ms
+          {% if search.mode == 'hybrid' %}｜ 语义候选 {{ search.semantic_hits }} / 关键词候选 {{ search.keyword_hits }}{% endif %}
+        </span>
+      </div>
+      <table class="result-table">
+        <thead>
+          <tr><th>#</th><th>商品</th><th>分类</th><th>价格</th><th>库存</th>
+            <th>{% if search.mode == 'semantic' %}相似度 / 距离{% elif search.mode == 'keyword' %}相关度{% else %}融合分 / 排名{% endif %}</th>
+            <th>操作</th></tr>
+        </thead>
+        <tbody>
+        {% for r in search.results %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              <div class="result-name"><a class="link" href="/products/{{ r.id }}">{{ r.name }}</a></div>
+              <div class="desc">{{ r.description }}</div>
+              <div class="desc"><code>{{ r.sku }}</code></div>
+            </td>
+            <td><span class="tag">{{ r.category }}</span></td>
+            <td class="price">¥{{ "%.2f"|format(r.price) }}</td>
+            <td>
+              {% if r.stock_level is defined %}{{ r.stock_level }}
+              {% else %}<span class="{{ 'stock-zero' if r.stock == 0 else ('stock-warn' if r.stock <= 10 else 'stock-ok') }}">{{ r.stock }}</span>{% endif %}
+            </td>
+            <td class="score-cell">
+              {% if search.mode == 'semantic' %}
+                <strong>{{ "%.1f"|format(r.similarity * 100) }}%</strong>
+                <div class="desc">距离 {{ "%.4f"|format(r.distance) }}</div>
+              {% elif search.mode == 'keyword' %}
+                <strong>{{ "%.3f"|format(r.score) }}</strong>
+              {% else %}
+                <strong>{{ "%.4f"|format(r.score) }}</strong>
+                <div class="desc">
+                  {% if r.match == 'both' %}语义#{{ r.semantic_rank }} + 关键词#{{ r.keyword_rank }}
+                  {% elif r.match == 'semantic' %}仅语义#{{ r.semantic_rank }}
+                  {% else %}仅关键词#{{ r.keyword_rank }}{% endif %}
+                </div>
+              {% endif %}
+            </td>
+            <td class="nowrap">
+              {% if user.role_code in ('admin', 'operator') %}
+                <a class="link" href="/products/{{ r.id }}/ledger">台账</a>
+              {% endif %}
+              {% if r.status == 'off_sale' %}<span class="badge role-admin">下架</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card">
+      <h2 class="card-title">没有找到匹配的商品</h2>
+      <p class="desc">可以试试：换一种说法、放宽价格区间、取消"只看有货"，或者改用「关键词 / 混合」模式。</p>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="card">
+    <div class="row-between">
+      <h2 class="card-title">商品列表（{{ products|length }}）</h2>
+      <span class="desc">{{ backend }}</span>
+    </div>
+    <table>
+      <thead><tr><th>SKU</th><th>商品</th><th>分类</th><th>价格</th><th>库存</th><th>状态</th></tr></thead>
+      <tbody>
+      {% for p in products %}
+        <tr>
+          <td>{{ p.sku }}</td>
+          <td><a class="link" href="/products/{{ p.id }}">{{ p.name }}</a><div class="desc">{{ p.description }}</div></td>
+          <td><span class="tag">{{ p.category }}</span></td>
+          <td class="price">¥{{ "%.2f"|format(p.price) }}</td>
+          <td>
+            {% if p.stock_level is defined %}{{ p.stock_level }}
+            {% else %}<span class="{{ 'stock-zero' if p.stock == 0 else ('stock-warn' if p.stock <= p.safety_stock else 'stock-ok') }}">{{ p.stock }}</span>{% endif %}
+          </td>
+          <td>{{ '在售' if p.status == 'on_sale' else '下架' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:10px">在搜索框里输入自然语言（如"给猫玩的玩具"），会走语义检索。</p>
+  </div>
+{% endif %}
+
+{% endblock %}

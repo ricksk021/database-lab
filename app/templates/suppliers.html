@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}供应商管理 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">供应商（{{ suppliers|length }}）</h2>
+  <table>
+    <thead><tr><th>ID</th><th>编码</th><th>名称</th><th>联系人</th><th>电话</th><th>状态</th><th>供货商品数</th>
+      {% if show_cost %}<th>供货价（最低 / 平均）</th>{% endif %}
+      {% if user.role_code == 'admin' %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in suppliers %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td>{{ s.code }}</td>
+        <td>{{ s.name }}</td>
+        <td>{{ s.contact_name }}</td>
+        <td>{{ s.phone }}</td>
+        <td>{{ '合作中' if s.status == 'active' else '已停止' }}</td>
+        <td>{{ s.product_count }}</td>
+        {% if show_cost %}
+        <td class="price">
+          {% if s.cost %}¥{{ "%.2f"|format(s.cost['min']) }} / ¥{{ "%.2f"|format(s.cost['avg']) }}{% else %}—{% endif %}
+        </td>
+        {% endif %}
+        {% if user.role_code == 'admin' %}
+        <td>
+          <form method="post" action="/suppliers/{{ s.id }}/delete" class="inline"
+                onsubmit="return confirm('确认删除供应商「{{ s.name }}」？');">
+            <button type="submit" class="link danger">删除</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not show_cost %}
+  <p class="desc" style="margin-top:10px">
+    供货价属于成本信息，仅管理员可见；当前账号（{{ user.role_name }}）的查询不会读取该列。
+  </p>
+  {% endif %}
+</div>
+
+{% if user.role_code == 'admin' %}
+<div class="card">
+  <h2 class="card-title">新增供应商</h2>
+  <form method="post" action="/suppliers" class="form form-inline">
+    <label>编码 <input type="text" name="code" required maxlength="20"></label>
+    <label>名称 <input type="text" name="name" required maxlength="80"></label>
+    <label>联系人 <input type="text" name="contact_name" maxlength="40"></label>
+    <label>电话 <input type="text" name="phone" maxlength="30"></label>
+    <label>地址 <input type="text" name="address" maxlength="200"></label>
+    <button type="submit" class="primary">创建</button>
+  </form>
+  <p class="desc" style="margin-top:10px">被入库单引用的供应商不能删除（外键 RESTRICT）。</p>
+</div>
+{% endif %}
+
+{% endblock %}

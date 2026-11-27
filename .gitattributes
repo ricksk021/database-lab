@@ -1,0 +1,31 @@
+# 统一换行符：仓库内按 LF 存储。
+# 关键原因：后端与实验脚本实际运行在 WSL(Linux) 里，如果 checkout 成 CRLF，
+# bash 脚本会因为 '\r' 报错（如 bad interpreter），所以 sh/py/sql 强制 LF。
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.py    text eol=lf
+*.sql   text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.html  text eol=lf
+*.css   text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+.gitignore    text eol=lf
+.gitattributes text eol=lf
+.env.example  text eol=lf
+
+# Windows 端脚本用 CRLF 更友好（PowerShell 对两者都能执行）
+*.ps1   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# 二进制
+*.docx  binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.pdf   binary
+*.db    binary
+*.whl   binary

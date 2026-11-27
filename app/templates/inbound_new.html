@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}新建入库单 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">新建采购入库单</h2>
+  <form method="post" action="/inbound" class="form">
+    <input type="hidden" name="form_token" value="{{ token }}">
+    <label>供应商
+      <select name="supplier_id" required>
+        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}（{{ s.code }}）</option>{% endfor %}
+      </select>
+    </label>
+    <label>备注 <input type="text" name="remark" maxlength="255" placeholder="例如：常规补货"></label>
+
+    <table class="items-table">
+      <thead><tr><th>#</th><th>商品</th><th>数量</th><th>采购单价</th></tr></thead>
+      <tbody>
+      {% for i in rows %}
+        <tr>
+          <td>{{ i + 1 }}</td>
+          <td>
+            <select name="product_id">
+              <option value="">— 不使用该行 —</option>
+              {% for p in products %}
+                <option value="{{ p.id }}">{{ p.sku }} · {{ p.name }}（库存 {{ p.stock }}）</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="number" name="qty" min="1" step="1" placeholder="数量"></td>
+          <td><input type="number" name="unit_price" min="0" step="0.01" placeholder="单价"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="form-actions">
+      <button type="submit" class="primary">保存为草稿</button>
+      <a class="link" href="/inbound">返回列表</a>
+    </div>
+  </form>
+  <p class="desc" style="margin-top:12px">
+    保存后单据处于草稿状态，**不会**影响库存；在单据详情页点「确认」才会更新库存并写流水。
+    空白行会自动忽略；同一张单里同一商品只能出现一次。
+  </p>
+</div>
+
+{% endblock %}

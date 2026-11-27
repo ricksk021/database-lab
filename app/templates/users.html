@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}用户管理 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">用户列表（{{ users|length }}）</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>用户名</th><th>姓名</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.full_name }}</td>
+        <td><span class="badge role-{{ u.role_code }}">{{ u.role_name }}</span></td>
+        <td class="{{ 'stock-ok' if u.is_active else 'stock-zero' }}">{{ '启用' if u.is_active else '停用' }}</td>
+        <td class="desc">{{ u.last_login_at or '—' }}</td>
+        <td>
+          <form method="post" action="/admin/users/{{ u.id }}/toggle" class="inline">
+            <button type="submit" class="link">{{ '停用' if u.is_active else '启用' }}</button>
+          </form>
+          <form method="post" action="/admin/users/{{ u.id }}/reset" class="inline">
+            <input type="password" name="password" placeholder="新口令(≥8位)" class="mini" required>
+            <button type="submit" class="link">重置</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 class="card-title">新增用户</h2>
+  <form method="post" action="/admin/users" class="form form-inline">
+    <label>用户名 <input type="text" name="username" required minlength="3"></label>
+    <label>姓名 <input type="text" name="full_name"></label>
+    <label>角色
+      <select name="role_id">
+        {% for r in roles %}<option value="{{ r[0] }}">{{ r[2] }}（{{ r[1] }}）</option>{% endfor %}
+      </select>
+    </label>
+    <label>初始口令 <input type="password" name="password" required minlength="8"></label>
+    <button type="submit" class="primary">创建</button>
+  </form>
+  <p class="desc" style="margin-top:10px">口令使用 scrypt 加盐散列存储，数据库中不保存明文。</p>
+</div>
+
+{% endblock %}

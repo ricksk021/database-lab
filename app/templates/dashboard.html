@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}统计看板 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-label">商品总数</div>
+    <div class="stat-value">{{ stats.products }}</div>
+    <div class="stat-sub">在售 {{ stats.on_sale }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">库存总量</div>
+    <div class="stat-value">{{ stats.stock_total }}</div>
+    <div class="stat-sub">件</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">库存金额（售价口径）</div>
+    <div class="stat-value">¥{{ "%.2f"|format(stats.stock_value) }}</div>
+    <div class="stat-sub">按当前售价 × 库存</div>
+  </div>
+  {% if stats.with_cost and stats.stock_cost is defined %}
+  <div class="stat-card">
+    <div class="stat-label">库存成本（供货价均值口径）</div>
+    <div class="stat-value">¥{{ "%.2f"|format(stats.stock_cost) }}</div>
+    <div class="stat-sub">仅管理员可见</div>
+  </div>
+  {% endif %}
+  <div class="stat-card {{ 'stat-warn' if stats.low_stock_count }}">
+    <div class="stat-label">低库存商品</div>
+    <div class="stat-value">{{ stats.low_stock_count }}</div>
+    <div class="stat-sub">库存 ≤ 安全库存</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">近 30 天出入库趋势（按日）</h2>
+  <table class="trend-table">
+    <thead><tr><th>日期</th><th>入库</th><th>出库</th></tr></thead>
+    <tbody>
+    {% for t in stats.trend %}
+      <tr>
+        <td class="desc">{{ t.day }}</td>
+        <td>
+          <div class="bar-wrap"><div class="bar bar-in" style="width: {{ (t.inflow / stats.trend_max * 100) | round(1) }}%"></div></div>
+          <span class="bar-num">{{ t.inflow }}</span>
+        </td>
+        <td>
+          <div class="bar-wrap"><div class="bar bar-out" style="width: {{ (t.outflow / stats.trend_max * 100) | round(1) }}%"></div></div>
+          <span class="bar-num">{{ t.outflow }}</span>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2 class="card-title">低库存预警（Top 12）</h2>
+    {% if stats.low_stock %}
+    <table>
+      <thead><tr><th>SKU</th><th>商品</th><th>分类</th><th>库存</th><th>安全库存</th><th>缺口</th></tr></thead>
+      <tbody>
+      {% for p in stats.low_stock %}
+        <tr>
+          <td>{{ p.sku }}</td>
+          <td><a class="link" href="/products/{{ p.id }}/ledger">{{ p.name }}</a></td>
+          <td class="desc">{{ p.category }}</td>
+          <td class="stock-zero">{{ p.stock }}</td>
+          <td>{{ p.safety_stock }}</td>
+          <td class="stock-warn">+{{ p.gap }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="desc">当前没有低库存商品。</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">近 30 天出库 Top 10</h2>
+    {% if stats.top_out %}
+    <table>
+      <thead><tr><th>#</th><th>商品</th><th>出库数量</th></tr></thead>
+      <tbody>
+      {% for p in stats.top_out %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td><a class="link" href="/products/{{ p.id }}/ledger">{{ p.name }}</a><div class="desc">{{ p.sku }}</div></td>
+          <td class="price">{{ p.qty }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="desc">近 30 天没有出库记录。</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">分类分布</h2>
+  <table>
+    <thead><tr><th>分类</th><th>商品数</th><th>库存量</th><th>库存金额（售价）</th></tr></thead>
+    <tbody>
+    {% for c in stats.categories %}
+      <tr>
+        <td>{{ c.name }}</td>
+        <td>{{ c.count }}</td>
+        <td>{{ c.stock }}</td>
+        <td class="price">¥{{ "%.2f"|format(c.value) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

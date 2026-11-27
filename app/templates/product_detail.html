@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+<div class="card">
+  <div class="row-between">
+    <h2 class="card-title">{{ p.name }}</h2>
+    <span>
+      {% if p.status == 'on_sale' %}<span class="badge role-viewer">在售</span>
+      {% else %}<span class="badge role-admin">下架</span>{% endif %}
+    </span>
+  </div>
+
+  <table class="kv">
+    <tbody>
+      <tr><th>SKU</th><td>{{ p.sku }}</td><th>分类</th><td>{{ p.category }}</td></tr>
+      <tr><th>售价</th><td class="price">¥{{ "%.2f"|format(p.price) }}</td>
+          <th>库存</th>
+          <td>
+            {% if exact_stock %}
+              {{ p.stock }}
+              <span class="desc">（安全库存 {{ p.safety_stock }}）</span>
+            {% else %}
+              {{ p.stock_level }}
+              <span class="desc">（库存数量仅内部可见）</span>
+            {% endif %}
+          </td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="section-title">商品描述</h3>
+  <p>{{ p.description }}</p>
+
+  {% if p.suppliers %}
+  <h3 class="section-title">供货信息</h3>
+  <table>
+    <thead>
+      <tr><th>供应商</th><th>联系人</th><th>电话</th>
+        {% if show_cost %}<th>供货价</th>{% endif %}
+        <th>起订量</th><th>供货周期</th></tr>
+    </thead>
+    <tbody>
+    {% for s in p.suppliers %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td>{{ s.contact_name }}</td>
+        <td>{{ s.phone }}</td>
+        {% if show_cost %}
+          <td class="price">{% if s.supply_price is not none %}¥{{ "%.2f"|format(s.supply_price) }}{% else %}—{% endif %}</td>
+        {% endif %}
+        <td>{{ s.min_order_qty }}</td>
+        <td>{{ s.lead_time_days }} 天</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not show_cost %}
+    <p class="desc">供货价属于成本信息，仅管理员可见。</p>
+  {% endif %}
+  {% endif %}
+
+
+  {% if similar %}
+  <h3 class="section-title">相似商品推荐（向量近邻 Top {{ similar|length }}）</h3>
+  <table class="result-table">
+    <thead><tr><th>#</th><th>商品</th><th>分类</th><th>价格</th><th>库存</th><th>相似度</th></tr></thead>
+    <tbody>
+    {% for s in similar %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><a class="link" href="/products/{{ s.id }}">{{ s.name }}</a>
+          <div class="desc"><code>{{ s.sku }}</code></div></td>
+        <td><span class="tag">{{ s.category }}</span></td>
+        <td class="price">¥{{ "%.2f"|format(s.price) }}</td>
+        <td>
+          {% if s.stock_level is defined %}{{ s.stock_level }}
+          {% else %}<span class="{{ 'stock-zero' if s.stock == 0 else ('stock-warn' if s.stock <= s.safety_stock else 'stock-ok') }}">{{ s.stock }}</span>{% endif %}
+        </td>
+        <td><strong>{{ "%.1f"|format(s.similarity * 100) }}%</strong>
+          <div class="desc">距离 {{ "%.4f"|format(s.distance) }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="form-actions" style="margin-top:16px">
+    {% if user.role_code in ('admin', 'operator') %}
+      <a class="link" href="/products/{{ p.id }}/ledger">查看库存台账</a>
+    {% endif %}
+    <a class="link" href="/">返回</a>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑商品' if product and product.id else '新增商品' }} · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">{{ '编辑商品 #' ~ product.id if product and product.id else '新增商品' }}</h2>
+  <form method="post"
+        action="{{ '/products/' ~ product.id if product and product.id else '/products' }}"
+        class="form">
+    {% if not (product and product.id) %}
+    <input type="hidden" name="form_token" value="{{ token }}">
+    <label>SKU（业务唯一键） <input type="text" name="sku" value="{{ product.sku if product else '' }}" required maxlength="32"></label>
+    {% else %}
+    <label>SKU <input type="text" value="{{ product.sku }}" disabled></label>
+    {% endif %}
+    <label>商品名称 <input type="text" name="name" value="{{ product.name if product else '' }}" required maxlength="120"></label>
+    <label>商品描述（语义检索的主要来源，写清场景与属性）
+      <textarea name="description" rows="4" required>{{ product.description if product else '' }}</textarea>
+    </label>
+    <label>分类
+      <select name="category_id" required>
+        {% for c in categories %}
+          <option value="{{ c.id }}" {% if product and product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>销售单价（元） <input type="number" name="price" step="0.01" min="0" value="{{ product.price if product else '' }}" required></label>
+    <label>安全库存 <input type="number" name="safety_stock" min="0" value="{{ product.safety_stock if product else 10 }}" required></label>
+    {% if not (product and product.id) %}
+    <label>初始库存（会写一条 adjust 流水） <input type="number" name="initial_stock" min="0" value="{{ product.initial_stock if product else 0 }}" required></label>
+    {% else %}
+    <label>当前库存 <input type="text" value="{{ product.stock }}" disabled>
+      <span class="desc">库存只能通过入库/出库单据变更，这里不可编辑</span>
+    </label>
+    {% endif %}
+    <label>销售状态
+      <select name="status">
+        <option value="on_sale" {% if not product or product.status == 'on_sale' %}selected{% endif %}>在售</option>
+        <option value="off_sale" {% if product and product.status == 'off_sale' %}selected{% endif %}>下架</option>
+      </select>
+    </label>
+    <label>图片地址（可选） <input type="text" name="image_url" value="{{ product.image_url if product else '' }}" maxlength="255"></label>
+    <div class="form-actions">
+      <button type="submit" class="primary">保存</button>
+      <a class="link" href="/products">返回列表</a>
+    </div>
+  </form>
+  <p class="desc" style="margin-top:12px">
+    修改名称或描述后，系统会在同一事务里重建 512 维语义向量——检索结果不会滞后于业务数据。
+  </p>
+</div>
+
+{% endblock %}

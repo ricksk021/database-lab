@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}智能商品与库存管理系统{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>智能商品与库存管理系统</h1>
+    {% if user %}
+      <nav class="nav">
+        <a href="/">商品与检索</a>
+        {% if user.role_code in ('admin', 'operator') %}
+          <a href="/dashboard">看板</a>
+          <a href="/products">商品管理</a>
+          <a href="/inbound">入库单</a>
+          <a href="/outbound">出库单</a>
+          <a href="/categories">分类</a>
+          <a href="/suppliers">供应商</a>
+        {% endif %}
+        {% if user.role_code == 'admin' %}<a href="/admin/users">用户管理</a><a href="/admin/query">SQL 台</a>{% endif %}
+        <a href="/me/password">修改口令</a>
+      </nav>
+      <div class="whoami">
+        <span class="badge role-{{ user.role_code }}">{{ user.role_name }}</span>
+        <span class="name">{{ user.full_name or user.username }}</span>
+        <form method="post" action="/logout" class="inline">
+          <button type="submit" class="link">退出</button>
+        </form>
+      </div>
+    {% else %}
+      <span class="env">B/S · 未登录</span>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

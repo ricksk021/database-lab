@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}分类管理 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">商品分类（{{ categories|length }}）</h2>
+  <table>
+    <thead><tr><th>ID</th><th>名称</th><th>说明</th><th>排序</th><th>商品数</th>
+      {% if user.role_code == 'admin' %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for c in categories %}
+      <tr>
+        <td>{{ c.id }}</td>
+        <td>{{ c.name }}</td>
+        <td class="desc">{{ c.description }}</td>
+        <td>{{ c.sort_order }}</td>
+        <td>{{ c.product_count }}</td>
+        {% if user.role_code == 'admin' %}
+        <td>
+          <form method="post" action="/categories/{{ c.id }}/delete" class="inline"
+                onsubmit="return confirm('确认删除分类「{{ c.name }}」？');">
+            <button type="submit" class="link danger">删除</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if user.role_code == 'admin' %}
+<div class="card">
+  <h2 class="card-title">新增分类</h2>
+  <form method="post" action="/categories" class="form form-inline">
+    <label>名称 <input type="text" name="name" required maxlength="40"></label>
+    <label>说明 <input type="text" name="description" maxlength="255"></label>
+    <label>排序 <input type="number" name="sort_order" value="0"></label>
+    <button type="submit" class="primary">创建</button>
+  </form>
+  <p class="desc" style="margin-top:10px">分类被商品引用时不允许删除（数据库外键 RESTRICT 兜底）。</p>
+</div>
+{% endif %}
+
+{% endblock %}

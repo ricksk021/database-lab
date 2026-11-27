@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}新建出库单 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">新建出库单</h2>
+  <form method="post" action="/outbound" class="form">
+    <input type="hidden" name="form_token" value="{{ token }}">
+    <label>出库类型
+      <select name="order_type">
+        <option value="sale">销售出库（卖给客户）</option>
+        <option value="issue">领料出库（内部领用）</option>
+      </select>
+    </label>
+    <label>销售对象 / 领用部门 <input type="text" name="customer_name" maxlength="80" placeholder="例如：散客 / 行政部"></label>
+    <label>备注 <input type="text" name="remark" maxlength="255"></label>
+
+    <table class="items-table">
+      <thead><tr><th>#</th><th>商品（含当前库存）</th><th>数量</th><th>成交单价（留空取售价）</th></tr></thead>
+      <tbody>
+      {% for i in rows %}
+        <tr>
+          <td>{{ i + 1 }}</td>
+          <td>
+            <select name="product_id">
+              <option value="">— 不使用该行 —</option>
+              {% for p in products %}
+                <option value="{{ p.id }}">{{ p.sku }} · {{ p.name }}（库存 {{ p.stock }}）</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="number" name="qty" min="1" step="1" placeholder="数量"></td>
+          <td><input type="number" name="unit_price" min="0" step="0.01" placeholder="可留空"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="form-actions">
+      <button type="submit" class="primary">保存为草稿</button>
+      <a class="link" href="/outbound">返回列表</a>
+    </div>
+  </form>
+  <p class="desc" style="margin-top:12px">
+    保存为草稿不会扣库存；在详情页点「确认」时才会校验库存并扣减，库存不足会整单失败。
+  </p>
+</div>
+
+{% endblock %}

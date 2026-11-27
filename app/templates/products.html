@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}商品管理 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <div class="row-between">
+    <h2 class="card-title">商品管理（{{ products|length }}）</h2>
+    {% if user.role_code == 'admin' %}<a class="button primary" href="/products/new">新增商品</a>{% endif %}
+  </div>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>SKU</th><th>名称</th><th>分类</th><th>价格</th><th>库存</th><th>安全库存</th><th>状态</th>
+        {% if user.role_code in ('admin', 'operator') %}<th>操作</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+    {% for p in products %}
+      <tr>
+        <td>{{ p.id }}</td>
+        <td>{{ p.sku }}</td>
+        <td>
+          <div><a class="link" href="/products/{{ p.id }}">{{ p.name }}</a></div>
+          <div class="desc">{{ p.description }}</div>
+        </td>
+        <td><span class="tag">{{ p.category }}</span></td>
+        <td class="price">¥{{ "%.2f"|format(p.price) }}</td>
+        <td class="{{ 'stock-zero' if p.stock == 0 else ('stock-warn' if p.stock <= p.safety_stock else 'stock-ok') }}">{{ p.stock }}</td>
+        <td>{{ p.safety_stock }}</td>
+        <td>{{ '在售' if p.status == 'on_sale' else '下架' }}</td>
+        {% if user.role_code in ('admin', 'operator') %}
+        <td class="nowrap">
+          <a class="link" href="/products/{{ p.id }}/ledger">台账</a>
+          {% if user.role_code == 'admin' %}
+          <a class="link" href="/products/{{ p.id }}/edit">编辑</a>
+          <form method="post" action="/products/{{ p.id }}/delete" class="inline"
+                onsubmit="return confirm('确认删除商品「{{ p.name }}」？');">
+            <button type="submit" class="link danger">删除</button>
+          </form>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="desc" style="margin-top:10px">
+    提示：库存只能通过入库/出库单据变更；商品被单据或流水引用后不允许删除，请改为「下架」。
+  </p>
+</div>
+
+{% endblock %}

@@ -1,0 +1,21 @@
+# 应用运行时依赖（与 WSL Ubuntu-24.04 / Python 3.12 对齐）
+# 安装：~/seekdb-labs/app/.venv/bin/pip install -r requirements.txt
+#       （torch 请单独用 CPU 源安装，见 scripts/wsl_provision_app.sh）
+
+# --- 数据库与向量检索（与课程实验固定版本一致）---
+pyseekdb==1.4.0.post1
+pylibseekdb==1.4.0.post1
+PyMySQL==1.2.4
+
+# --- Web 后端 ---
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+jinja2==3.1.6
+python-multipart==0.0.34
+itsdangerous==2.2.0
+
+# --- 中文语义检索（与实验3 一致）---
+sentence-transformers==6.1.0
+transformers==5.24.1
+numpy==2.5.5
+# torch==2.15.0+cpu  -> pip install torch --index-url https://download.pytorch.org/whl/cpu

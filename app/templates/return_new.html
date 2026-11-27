@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}退货入库 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <h2 class="card-title">退货入库（原出库单 {{ source.order_no if source else '—' }}）</h2>
+  {% if source %}
+  <table class="kv">
+    <tbody>
+      <tr><th>原单类型</th><td>{{ '销售出库' if source.order_type == 'sale' else '领料出库' }}</td>
+          <th>对象</th><td>{{ source.customer_name or '—' }}</td></tr>
+      <tr><th>确认时间</th><td>{{ source.confirmed_at }}</td><th>原单金额</th>
+          <td class="price">¥{{ "%.2f"|format(source.total_amount) }}</td></tr>
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if items %}
+  <form method="post" action="/inbound/return" class="form">
+    <input type="hidden" name="source_out_order_id" value="{{ source.id }}">
+    <input type="hidden" name="form_token" value="{{ token }}">
+    <table class="items-table">
+      <thead><tr><th>#</th><th>商品</th><th>原出库</th><th>已退</th><th>可退</th><th>本次退货数量</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ it.sku }} · {{ it.name }}</td>
+          <td>{{ it.out_qty }}</td>
+          <td>{{ it.returned }}</td>
+          <td>{{ it.remaining }}</td>
+          <td>
+            <input type="hidden" name="product_id" value="{{ it.product_id }}">
+            <input type="number" name="qty" min="1" max="{{ it.remaining }}" step="1" placeholder="0">
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <label>备注 <input type="text" name="remark" maxlength="255" placeholder="例如：客户退货 / 质量问题"></label>
+    <div class="form-actions">
+      <button type="submit" class="primary">创建退货入库单</button>
+      <a class="link" href="/outbound/{{ source.id }}">返回原出库单</a>
+    </div>
+  </form>
+  <p class="desc" style="margin-top:12px">
+    单价自动取原出库单价；数量不得超过「可退」（已出库 − 已退，含草稿中的退货单）。
+    创建后仍是草稿，确认后库存才会增加。
+  </p>
+  {% else %}
+  <p class="desc">该出库单没有可退数量（已全部退回，或没有符合条件的明细）。</p>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}入库单 · 智能商品与库存管理系统{% endblock %}
+{% block content %}
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <div class="row-between">
+    <h2 class="card-title">入库单（{{ orders|length }}）</h2>
+    <a class="button primary" href="/inbound/new">新建入库单</a>
+  </div>
+  <table>
+    <thead><tr><th>单号</th><th>类型</th><th>供应商</th><th>明细行</th><th>金额</th><th>状态</th><th>制单人</th><th>创建时间</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td><a class="link" href="/inbound/{{ o.id }}">{{ o.order_no }}</a></td>
+        <td>{{ '采购入库' if o.order_type == 'purchase' else '退货入库' }}</td>
+        <td>{{ o.supplier or '—' }}</td>
+        <td>{{ o.item_count }}</td>
+        <td class="price">¥{{ "%.2f"|format(o.total_amount) }}</td>
+        <td>
+          {% if o.status == 'draft' %}<span class="badge">草稿</span>
+          {% elif o.status == 'confirmed' %}<span class="badge role-viewer">已确认</span>
+          {% else %}<span class="badge role-admin">已作废</span>{% endif %}
+        </td>
+        <td>{{ o.created_by }}</td>
+        <td class="desc">{{ o.created_at }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="desc" style="margin-top:10px">
+    草稿不动库存；点开单据「确认」后，才会在同一事务里更新库存并写流水。
+  </p>
+</div>
+
+{% endblock %}
