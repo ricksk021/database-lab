@@ -1237,9 +1237,18 @@ def similar_products(product_id: int, *, role_code: str, top_k: int = 5) -> dict
       `ORDER BY l2_distance(embedding, (SELECT ...)) APPROXIMATE` 会被引擎拒绝
       （B3 阶段实测报 "without column ref or vector const expr"），
       近似检索要求查询向量是**字面量或列引用**。
+
+    行级隔离（与 `product_detail` 口径一致）：下架商品对 viewer 等同于不存在。
+    只过滤结果集是不够的——返回里的 `source` 就带着商品名，viewer 拿一个下架商品 id
+    来查相似推荐，就能绕过详情页的 404 读到它的名称。因此这里先校验源商品可见性，
+    并且**用与"商品不存在"完全相同的提示**，不额外暴露"该 id 存在但已下架"。
     """
-    product = db.query_one("SELECT id, name, embedding FROM products WHERE id = %s", (product_id,))
+    product = db.query_one(
+        "SELECT id, name, embedding, status FROM products WHERE id = %s", (product_id,)
+    )
     if product is None:
+        raise BusinessError("商品不存在")
+    if role_code == "viewer" and product[3] != "on_sale":
         raise BusinessError("商品不存在")
     raw = product[2]
     if isinstance(raw, (bytes, bytearray)):
