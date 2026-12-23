@@ -2,8 +2,11 @@
 
 > 数智系统综合应用实验 · 题目四（智能商品与库存管理系统）+ 智能功能方向 B（中文语义搜索）
 > 交付形态：B/S（浏览器/服务器），纯离线运行，不依赖任何外部 API。
+> 本 README 同时作为课程提交包中的运行说明。
 
-## 1. 环境
+## 1. 环境与配置
+
+### 1.1 运行环境
 
 | 项 | 版本 / 说明 |
 | --- | --- |
@@ -18,8 +21,58 @@
 
 依赖清单见 `requirements.txt`，测试依赖见 `requirements-dev.txt`。
 
-> 注意：seekdb 的数据目录必须位于 ext4 文件系统（本项目为 `~/seekdb-labs/app-data/app.db`），
-> 放在 `/mnt/f` 下会打不开库。
+> 注意：seekdb 的数据目录必须位于 ext4 文件系统（本项目默认为 `~/seekdb-labs/app-data/app.db`），
+> 放在 `/mnt/f` 下会打不开库。seekdb 是嵌入式单进程，同一数据目录不能被多个进程同时打开；
+> 初始化、测试前应先停止服务，服务的 uvicorn 也不要开多 worker。
+
+### 1.2 新机器的一次性准备
+
+本项目默认代码位于 Windows 侧 `F:\db-lab`（WSL 内 `/mnt/f/db-lab`），WSL 发行版为 `Ubuntu-24.04`，用户为 `student`。在已安装 WSL2 与 Ubuntu 24.04 的机器上，可依次运行仓库中的一次性脚本：
+
+```powershell
+# ① 系统级准备（root，一次；创建 student、配置软件源、安装 python3-venv 等）
+wsl -d Ubuntu-24.04 -u root -- bash /mnt/f/db-lab/scripts/wsl_provision_root.sh
+
+# ② 模型与课程实验环境（student，一次；创建 lab0/lab3 venv 并下载 BGE 模型）
+wsl -d Ubuntu-24.04 -u student -- bash /mnt/f/db-lab/scripts/wsl_provision_user.sh
+
+# ③ 应用环境（student，一次；创建应用 venv 并安装后端/向量依赖）
+wsl -d Ubuntu-24.04 -u student -- bash /mnt/f/db-lab/scripts/wsl_provision_app.sh
+```
+
+如果只需手工重建应用 venv（模型已下载），等价步骤如下（在 WSL 中执行）：
+
+```bash
+python3 -m venv ~/seekdb-labs/app/.venv
+~/seekdb-labs/app/.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+~/seekdb-labs/app/.venv/bin/pip install -r /mnt/f/db-lab/requirements.txt
+~/seekdb-labs/app/.venv/bin/pip install -r /mnt/f/db-lab/requirements-dev.txt
+```
+
+- BGE 模型位置：`~/seekdb-labs/models/bge-small-zh-v1.5`（512 维）。
+- 运行数据的默认目录：`~/seekdb-labs/app-data/app.db`（必须在 WSL 的 ext4 上）。
+- 如果代码或发行版不在默认位置，需要同步修改 `scripts/run_app.sh` 中的 `APP_DIR`，并通过环境变量 `DBLAB_WSL_DISTRO` 指定 WSL 发行版。
+
+### 1.3 配置方法
+
+配置模板是仓库根目录的 `.env.example`。所有配置项都有默认值，不创建 `.env` 也能运行；需要改路径或端口时，复制一份再修改：
+
+```powershell
+Copy-Item F:\db-lab\.env.example F:\db-lab\.env
+```
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DBLAB_DATA_DIR` | `~/seekdb-labs/app-data/app.db` | seekdb 数据目录；必须位于 WSL ext4，不能放在 `/mnt/f` |
+| `DBLAB_DB_NAME` | `shop` | 业务库名 |
+| `DBLAB_MODEL_PATH` | `~/seekdb-labs/models/bge-small-zh-v1.5` | 本地 BGE 模型目录 |
+| `DBLAB_EMBED_DIM` | `512` | 向量维度 |
+| `DBLAB_QUERY_INSTRUCTION` | `为这个句子生成表示以用于检索相关文章：` | 查询向量使用的指令前缀 |
+| `DBLAB_HOST` | `0.0.0.0` | 服务监听地址 |
+| `DBLAB_PORT` | `8000` | 服务端口 |
+| `DBLAB_RELOAD` | `0` | 是否开启 uvicorn 热重载；嵌入式数据库会随进程重启，仅开发时使用 |
+
+`DBLAB_SKIP_INDEX_REFRESH=1` 可在批量导入或压测时临时跳过向量索引刷新；`DBLAB_SCHEMA`、`DBLAB_SEED` 可覆盖建表脚本和种子脚本路径，一般保持默认即可。
 
 ## 2. 功能
 
@@ -62,7 +115,7 @@
 
 ## 3. 架构
 
-```
+```text
 浏览器
   │  HTTP（表单 / JSON）
   ▼
@@ -87,14 +140,12 @@ seekdb（嵌入式，单进程）
 1. **向量与业务数据同库同表**：检索结果与价格、库存处在同一视图内，不存在「向量库与业务库两套数据」的同步问题。
 2. **库存只能经流水变更**：所有出入库都走 `apply_movement`（条件更新 + 写不可变流水），
    `Σ 流水 = 库存` 由自动化断言守护。
-3. **单据状态机**：草稿 → 已确认 / 已作废；已确认单据不允许物理删除，只能走退货冲销。
+3. **单据状态机**：草稿 → 已确认 / 已作废；已确认单据不允许物理删除，需要更正时通过退货冲销或调整流水处理。
 4. **权限在服务端**：路由依赖 + SQL 条件 + 字段投影，越权请求返回 403 并留审计日志。
-
-数据库设计（11 张表、索引策略、视图、数据字典）与测试证据保存在本地 `docs/`，不随仓库分发。
 
 ## 4. 目录结构
 
-```
+```text
 app/       应用代码
   main.py          路由（页面 + JSON 接口）
   services.py      业务服务层（CRUD、单据事务、检索、统计、台账）
@@ -107,19 +158,28 @@ app/       应用代码
   templates/ static/  服务端渲染页面与样式
 sql/       DDL、静态种子、12 条关键查询、3 个视图
 seed/      200 条商品种子数据、检索评测集
-scripts/   初始化、验证、探针、压测与验收脚本
+scripts/   初始化、环境准备、验证、压测与验收脚本
 tests/     pytest 快速回归
 labs/      教学实验 0 与实验 3 的脚本
 ```
 
-## 5. 运行
+本仓库（以及课程提交包中的 `db-lab/`）只包含源代码与运行说明。课程提交包根目录另有 `提交材料/`，包含数据库设计文档、SQL 文件、系统功能说明与测试材料；Git 仓库不包含这些文档。
+
+## 5. 初始化与启动
 
 ```powershell
 # ① 初始化数据库（建库建表 + 200 条商品 + 向量 + 演示单据，可重复执行）
+#    注意：会重建数据目录，执行前请先停止服务
 wsl -d Ubuntu-24.04 -u student -- /home/student/seekdb-labs/app/.venv/bin/python /mnt/f/db-lab/scripts/init_app_db.py --reset
 
 # ② 启动服务（窗口保持前台，约 10~15 秒完成模型加载与索引预热）
 powershell -ExecutionPolicy Bypass -File F:\db-lab\scripts\start_app.ps1
+```
+
+也可以直接在 WSL 中启动：
+
+```bash
+bash /mnt/f/db-lab/scripts/run_app.sh
 ```
 
 浏览器打开 <http://localhost:8000>。演示账号（口令均为 `Lab@2026`）：
@@ -130,23 +190,43 @@ powershell -ExecutionPolicy Bypass -File F:\db-lab\scripts\start_app.ps1
 | `op1` | 仓库操作员 |
 | `view1` | 查询用户 |
 
-健康检查：<http://localhost:8000/healthz> 返回数据库状态、模型维度与商品数。
+健康检查：<http://localhost:8000/healthz> 返回数据库状态、模型维度与商品数。开发时可用 `start_app.ps1 -Reload` 开启热重载。
 
 ## 6. 测试
 
 ```bash
-# 快速回归（约 30 秒；自动复制数据库副本，跑完删除，不影响演示库）
+# 在 WSL 中执行；快速回归约 30–40 秒。测试夹具会自动复制数据库副本，跑完删除，不影响演示库
+cd /mnt/f/db-lab
 ~/seekdb-labs/app/.venv/bin/python -m pytest -v
 
-# 验收套件（每个脚本都会把结果写成证据文件到本地 docs/报告素材/）
+# 业务验收脚本（每个脚本运行后生成本地测试结果文件，不修改演示库数据）
 for s in test_auth test_business test_outbound test_ledger_stats test_search test_permissions test_console_errors; do
   ~/seekdb-labs/app/.venv/bin/python scripts/$s.py
 done
 ```
 
-演示前可运行 `scripts/demo_preflight.py` 做一次环境自检（数据量、账号、模型、示例查询）。
+- 运行测试前应停止应用服务；pytest 与多数验收脚本使用数据库副本，认证脚本会直接使用主库并清理临时账号。
+- 脚本写出的本地结果属于运行产物；课程提交包中的整理版测试材料见 `提交材料/05-测试材料/`。
+- 演示前可运行 `scripts/demo_preflight.py` 做一次环境自检（16 项，覆盖数据量、账号、模型、示例查询与权限）。
 
 ## 7. 演示数据规模
 
 商品 200、分类 12、供应商 12、供货关系 230、入库单 35、出库单 30、库存流水 331、用户 6。
 种子数据由固定随机种子确定性生成，重复执行结果一致。
+
+## 8. 课程提交包说明
+
+课程提交包由平台上的三个上传项组成：实验报告、代码压缩包、演示视频。本压缩包内的目录结构如下：
+
+| 课程提交内容 | 位置 |
+| --- | --- |
+| 1 源代码与运行说明 | 压缩包根目录的 `db-lab/`，运行说明即本 README |
+| 2 数据库设计文档 | `提交材料/02-数据库设计文档/` |
+| 3 SQL 文件 | `提交材料/03-SQL文件/`（代码运行所用 SQL 另在 `db-lab/sql/`） |
+| 4 系统功能说明 | `提交材料/04-系统功能说明/` |
+| 5 测试材料 | `提交材料/05-测试材料/` |
+| 6 演示材料 | 实验报告 7.2 的系统截图；演示视频在平台单独上传 |
+
+- 压缩包根目录还有 `提交说明.md` 作为总索引；实验报告和视频不放入压缩包。
+- 压缩包解压到 `F:\` 后，代码位于 `F:\db-lab`，提交材料位于 `F:\提交材料`。
+- GitHub 仓库只保存本仓库内容，不提交 `提交材料/` 与数据库设计文档。
